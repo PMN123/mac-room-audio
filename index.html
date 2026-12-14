@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102027">
+<title>Room speakers</title>
+<style>
+:root {color-scheme:dark; font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; color:#f0f7f5; background:#101b20}
+* {box-sizing:border-box}
+body {margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center; padding:20px; background:radial-gradient(ellipse at 50% 20%,#1c3237,#101b20 70%)}
+main {width:min(100%,460px); border:1px solid #3a4d50; border-radius:24px; padding:clamp(22px,6vw,36px); background:#19282d; box-shadow:0 20px 80px #07101355}
+header {display:flex; align-items:center; gap:14px}
+.mark {width:51px; height:51px; border-radius:17px; display:flex; align-items:center; justify-content:center; gap:3px; background:#bcf2cb; color:#15372c}
+.mark i {height:15px; width:4px; border-radius:3px; background:currentColor}
+.mark i:nth-child(2) {height:28px} .mark i:nth-child(3) {height:21px}
+h1,h2,p {margin:0}
+h1 {font-size:clamp(26px,7vw,35px); font-weight:650; line-height:1.1; letter-spacing:-.045em}
+h2 {font-size:16px; font-weight:610}
+.intro {margin:22px 0 19px; color:#c1d0cd}
+button {font:inherit; cursor:pointer; border:0; touch-action:manipulation}
+button:focus-visible {outline:3px solid #d7ffeb; outline-offset:4px}
+button:disabled {opacity:.4; cursor:default}
+#join,#resume {width:100%; padding:12px; border-radius:12px; font-weight:650; color:#142c22; background:#baf2c9}
+#join.joined {background:#2d4044; color:#deebe6}
+#resume {margin-top:9px}
+#align {border-radius:9px; padding:8px 13px; font-weight:600; background:#2d4044; color:#deebe6; margin-top:16px}
+#calnote {margin-top:8px; color:#c1d0cd; font-size:13px}
+#calnote:empty {display:none}
+.status {display:flex; align-items:center; gap:9px; color:#cfddd9; font-size:14px; margin:16px 0 6px}
+.dot {width:8px; height:8px; border-radius:50%; background:#879590; flex-shrink:0}
+.dot.live {background:#a9f0ba; box-shadow:0 0 8px #a9f0ba60} .dot.wait {background:#e7c07c}
+#note {font-size:13px; color:#b3c3be; min-height:20px}
+section {margin-top:24px; padding-top:20px; border-top:1px solid #3b4c50}
+.trim {display:flex; align-items:center; justify-content:space-between; gap:10px}
+.steps {display:flex; align-items:center; gap:4px}
+.steps button {border-radius:9px; width:38px; height:38px; color:#e3eee9; background:#2a3e41; font-size:22px}
+#trim {font-size:14px; min-width:56px; text-align:center; font-variant-numeric:tabular-nums}
+.hint {margin-top:8px; font-size:13px; color:#b2c1be}
+#triangle .choice {display:grid; gap:5px; font-size:13px; color:#c1d0cd}
+#triangle input,#triangle select {min-width:0; width:100%; padding:8px; font:inherit; font-size:14px; color:#edf6f1; background:#1e3238; border:1px solid #50646a; border-radius:7px}
+#triangle input:focus-visible,#triangle select:focus-visible {outline:2px solid #a3dfbd; outline-offset:1px}
+.layout-options,.layout-fields {display:grid; grid-template-columns:minmax(0,1.6fr) minmax(83px,1fr); gap:9px}
+.layout-options {margin:14px 0 7px}
+#mix-field {margin-top:12px}
+.layout-speaker {padding:13px 0; border-bottom:1px solid #34494d}
+.layout-speaker .name {width:100%; margin-bottom:7px}
+.layout-speaker .name input {font-weight:600}
+.layout-speaker .applied {color:#a5d9c3; font-size:12px; margin-top:6px}
+.layout-actions {display:flex; flex-wrap:wrap; gap:8px; margin-top:15px}
+.layout-actions button {font-weight:600; padding:8px 13px; border-radius:8px; color:#163226; background:#bcf2cb}
+.layout-actions button.secondary {background:#2d4044; color:#e0ece7}
+@media (max-width:360px) { .layout-options,.layout-fields {grid-template-columns:1fr} }
+</style>
+</head>
+<body>
+<main>
+<header><div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h1>Room speakers</h1></header>
+<p class="intro">Play this room’s audio through this Mac. Select the built-in speakers in Sound settings.</p>
+<button id="join" type="button">Join speakers</button>
+<button id="resume" type="button" hidden>Resume sound</button>
+<div class="status" role="status"><span id="dot" class="dot"></span><span id="state">Ready to join</span></div>
+<p id="note">Keep this page open while listening.</p>
+<section>
+<div class="trim"><h2>Speaker timing</h2><div class="steps">
+<button id="earlier" aria-label="Play 2 milliseconds earlier" type="button">−</button>
+<output id="trim">0 ms</output>
+<button id="later" aria-label="Play 2 milliseconds later" type="button">+</button>
+</div></div>
+<p class="hint" id="timing-hint">If this speaker sounds late, tap −. Each tap shifts playback by 2 ms.</p>
+<button id="align" type="button" hidden>Align speakers</button>
+<p id="calnote" role="status"></p>
+</section>
+<section id="triangle" aria-labelledby="triangle-title" hidden>
+<h2 id="triangle-title">Room mix and layout</h2>
+<label class="choice" id="mix-field">Playback mix<select id="mix-mode"><option value="stereo">Full stereo on each Mac</option><option value="triangle">Assigned triangle channels</option></select></label>
+<p id="layout-description" class="hint"></p>
+<div class="layout-options">
+<label class="choice">At the listening spot<select id="facing"><option value="pair">Facing the pair</option><option value="apex">Facing the apex</option></select></label>
+<label class="choice">Distance unit<select id="unit"><option value="ft">Feet</option><option value="m">Meters</option></select></label>
+</div>
+<div id="layout-rows"></div>
+<div class="layout-actions">
+<button type="button" id="apply-layout">Save speaker layout</button>
+<button type="button" id="timing-lock" class="secondary" hidden>Lock current timing</button>
+<button type="button" id="clear-layout" class="secondary">Clear layout and timing</button>
+</div>
+<p class="hint" id="layout-result" role="status"></p>
+</section>
+</main>
+<script>
+'use strict';
+const el = id => document.getElementById(id);
+let wanted = false, ctx = null, socket = null, reconnectTimer, pingTimer;
+let offsets = [], clockOffset = null, lastPacket = null, lastPingAt = -Infinity;
+let clockPackets = 0, lastRttMs = null, lastReport = -Infinity, serverNotice = "";
+let nextStart = null, nextStamp = null, referenceRate = null, latePackets = 0, waiting = false;
+let trimMs = 0, lockedTrimMs = null, tuningRequest = null;
+const trimLimit = 400;
+const localHostPage = ['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+if (!localHostPage) {
+  document.querySelector('.intro').textContent = 'Play synchronized audio in this tab. Keep it open while listening.';
+}
+let speakerId = null, calibrating = false, calibrationRun = null, calibrationTimer;
+let mic = null, micTicket = 0, openingMic = false;
+// Speaker layout is managed on the host. The server mixes audio for each output.
+const rolesByFacing = {pair:['left','right','rear'], apex:['sideLeft','sideRight','center']};
+const roleNames = {left:'Front left', right:'Front right', rear:'Rear ambience', center:'Front center',
+  sideLeft:'Left side',sideRight:'Right side',off:'Muted',stereo:'Full stereo'};
+let currentLayout = null, layoutPending = false, layoutDirty = false;
+let layoutDraft = new Map();
+
+function clearLayoutEditor() {
+  currentLayout = null;
+  lockedTrimMs = null; showTrim();
+  layoutDraft.clear();
+  layoutPending = false;
+  layoutDirty = false;
+  tuningRequest = null;
+  el('triangle').hidden = true;
+  el('layout-result').textContent = '';
+}
+function preferredDraft(speaker, index, active) {
+  return {role:active ? speaker.role : rolesByFacing[el('facing').value][index] || 'off',
+    distanceM:active ? speaker.distanceM : null, label:speaker.label || ''};
+}
+function receiveLayout(layout) {
+  if (!localHostPage || !layout || !Array.isArray(layout.speakers)) return;
+  const keepDraft = layoutDirty && !layoutPending;
+  if (!keepDraft && layout.active)
+    el('facing').value = layout.speakers.some(s => ['center','sideLeft','sideRight'].includes(s.role)) ? 'apex' : 'pair';
+  const updated = new Map();
+  layout.speakers.forEach((speaker, index) => {
+    updated.set(speaker.address, (keepDraft && layoutDraft.get(speaker.address)) || preferredDraft(speaker,index,layout.active));
+  });
+  if (layoutPending) el('layout-result').textContent = layout.active ? 'Speaker layout saved.' : 'Speaker layout cleared.';
+  currentLayout = layout;
+  layoutDirty = keepDraft;
+  layoutPending = false;
+  layoutDraft = updated;
+  el('triangle').hidden = false;
+  drawLayout();
+}
+function field(label, control, suffix = '') {
+  const wrap = document.createElement('label');
+  wrap.className = 'choice' + suffix;
+  wrap.append(label, control);
+  return wrap;
+}
+function showLayoutActions() {
+  if (!currentLayout) return;
+  const roles = rolesByFacing[el('facing').value];
+  const enabled = Array.from(layoutDraft.values()).filter(s => s.role !== 'off');
+  const validRoles = enabled.length === 3 && roles.every(role => enabled.some(s => s.role === role));
+  const filled = enabled.filter(s => s.distanceM !== null);
+  const validDistances = filled.every(s => Number.isFinite(s.distanceM) && s.distanceM >= 0 && s.distanceM <= 50)
+    && (filled.length === 0 || filled.length === enabled.length);
+  const busy = layoutPending || !!tuningRequest || calibrating;
+  const mode = currentLayout.active ? (currentLayout.mixMode || 'triangle') : 'stereo';
+  el('mix-mode').value = tuningRequest?.mode || mode;
+  el('mix-mode').disabled = busy || !currentLayout.active || !currentLayout.mixMode;
+  el('apply-layout').disabled = busy || !validRoles || !validDistances;
+  el('clear-layout').disabled = busy || !currentLayout.active;
+  const timing = el('timing-lock');
+  const active = currentLayout.speakers.filter(s => s.role !== 'off');
+  timing.hidden = !currentLayout.active;
+  timing.textContent = currentLayout.timingLocked ? 'Unlock timing' : 'Lock current timing';
+  timing.disabled = busy || layoutDirty ||
+    (!currentLayout.timingLocked && (active.length < 3 || active.some(s => !Number.isFinite(s.reportedTrimMs))));
+  const hint = currentLayout.speakers.length < 3 ? 'Connect three Macs to apply a triangle.'
+    : !validRoles ? 'Assign each of the three listening positions to one Mac.'
+    : !validDistances ? 'Enter all three distances (up to 50 m each), or leave all three blank for equal distance.' : '';
+  const result = el('layout-result');
+  if (hint || result.textContent === result.dataset.hint) result.textContent = hint;
+  result.dataset.hint = hint;
+}
+function changedLayout() {
+  layoutDirty = true;
+  el('layout-result').textContent = '';
+  showLayoutActions();
+}
+function drawLayout() {
+  if (!currentLayout) return;
+  const mode = el('facing').value, meters = el('unit').value === 'm';
+  let description = 'Save the three speaker positions to enable the triangle mix.';
+  if (currentLayout.active) {
+    if (currentLayout.mixMode === 'stereo') description = 'Each active Mac plays the full stereo track with its saved timing.';
+    else description = mode === 'pair'
+      ? 'Left and right carry the stereo mix. The rear Mac carries ambience. Measure each distance from the same listening spot.'
+      : 'The apex carries the center. The two side Macs carry the stereo width. Measure each distance from the same listening spot.';
+  }
+  el('layout-description').textContent = description;
+  const rows = document.createDocumentFragment();
+  for (const speaker of currentLayout.speakers) {
+    const draft = layoutDraft.get(speaker.address);
+    const id = speaker.host ? 'This Mac' : speaker.address;
+    const row = document.createElement('div');
+    row.className = 'layout-speaker';
+    const label = document.createElement('input');
+    label.maxLength = 32;
+    label.value = draft.label;
+    label.placeholder = speaker.host ? 'This Mac' : 'Speaker name (optional)';
+    label.oninput = () => { draft.label = label.value; changedLayout(); };
+    row.append(field(speaker.host ? 'This Mac' : 'Mac at ' + id, label, ' name'));
+    const controls = document.createElement('div'); controls.className = 'layout-fields';
+    const select = document.createElement('select'); select.setAttribute('aria-label', 'Position for ' + (draft.label || id));
+    for (const role of [...rolesByFacing[mode],'off']) select.add(new Option(roleNames[role], role));
+    select.value = draft.role;
+    select.onchange = () => {
+      const prior = draft.role;
+      const other = Array.from(layoutDraft.values()).find(s => s !== draft && s.role === select.value);
+      if (other && select.value !== 'off') other.role = prior;
+      draft.role = select.value;
+      changedLayout(); drawLayout();
+    };
+    const distance = document.createElement('input');
+    distance.type='number'; distance.min='0'; distance.max=meters?'50':String(50/.3048); distance.step='any';
+    distance.inputMode='decimal'; distance.placeholder='Equal';
+    distance.value = draft.distanceM === null || !Number.isFinite(draft.distanceM) ? '' : Number((draft.distanceM/(meters ? 1:.3048)).toFixed(2));
+    distance.setAttribute('aria-label', 'Distance from listening spot to ' + (draft.label || id));
+    distance.oninput = () => {
+      draft.distanceM = distance.validity.badInput ? NaN : distance.value === '' ? null : distance.valueAsNumber*(meters ? 1:.3048);
+      changedLayout();
+    };
+    controls.append(field('Position', select),field('Distance (' + (meters ? 'm':'ft') + ')', distance));
+    row.append(controls);
+    if (currentLayout.active) {
+      const applied = document.createElement('p'); applied.className='applied';
+      const path = Number(speaker.delayMs || 0).toFixed(1);
+      const trim = speaker.lockedTrimMs ?? speaker.reportedTrimMs;
+      const trimText = Number.isFinite(trim) ? ' · ' + (trim > 0 ? '+' : '') + trim + ' ms ' +
+        (Number.isFinite(speaker.lockedTrimMs) ? 'locked trim' : 'speaker trim') : '';
+      const measured = Number.isFinite(speaker.measuredTrimMs) && speaker.measuredTrimMs !== 0
+        ? ' · ' + (speaker.measuredTrimMs > 0 ? '+' : '') + speaker.measuredTrimMs.toFixed(1) + ' ms mic correction' : '';
+      const mix = roleNames[speaker.outputRole || speaker.role];
+      applied.textContent = speaker.role === 'off' ? 'Muted' : mix + ' · ' + path + ' ms distance delay' + measured + trimText;
+      row.append(applied);
+    }
+    rows.append(row);
+  }
+  el('layout-rows').replaceChildren(rows);
+  showLayoutActions();
+}
+el('facing').onchange = () => {
+  if (!currentLayout) return;
+  const targets = rolesByFacing[el('facing').value];
+  const opposite = rolesByFacing[el('facing').value === 'pair' ? 'apex' : 'pair'];
+  for (const draft of layoutDraft.values()) {
+    const index = opposite.indexOf(draft.role);
+    if (index >= 0) draft.role = targets[index];
+  }
+  changedLayout(); drawLayout();
+};
+el('unit').onchange = drawLayout;
+function sendLayout(clear) {
+  if (!localHostPage || !currentLayout || !socket || socket.readyState !== WebSocket.OPEN || layoutPending || tuningRequest) return;
+  const speakers = clear ? [] : currentLayout.speakers.map(s => {
+    const {role,distanceM,label} = layoutDraft.get(s.address);
+    return {id:s.id,role,distanceM:distanceM || 0,label:label.trim()};
+  });
+  layoutPending = true; showLayoutActions();
+  el('layout-result').textContent = 'Applying…';
+  socket.send(JSON.stringify({setLayout:{speakers}}));
+}
+el('apply-layout').onclick = () => sendLayout(false);
+el('clear-layout').onclick = () => sendLayout(true);
+async function changeTuning(payload) {
+  if (!localHostPage || !currentLayout || !socket || socket.readyState !== WebSocket.OPEN ||
+      calibrating || layoutPending || tuningRequest) return;
+  tuningRequest = payload; showLayoutActions();
+  try {
+    const response = await fetch('tune',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const result = await response.json();
+    if (tuningRequest !== payload) return;
+    if (!response.ok) throw new Error(result.error || 'Room update failed.');
+    receiveLayout(result.layout);
+    if (payload.action === 'setMix') {
+      el('layout-result').textContent = result.layout.mixMode === 'stereo'
+        ? 'Playing full stereo on each Mac.' : 'Playing assigned triangle channels.';
+    } else {
+      el('layout-result').textContent = result.layout.timingLocked ? 'Speaker timing locked.' : 'Speaker timing unlocked.';
+    }
+  } catch (error) {if (tuningRequest === payload) el('layout-result').textContent = error.message;}
+  finally {if (tuningRequest === payload) {tuningRequest = null; showLayoutActions();}}
+}
+el('mix-mode').onchange = () => changeTuning({action:'setMix',mode:el('mix-mode').value});
+el('timing-lock').onclick = () => {
+  if (!currentLayout) return;
+  return changeTuning(currentLayout.timingLocked ? {action:'unlockTiming'} : {
+    action:'lockTiming', baselineTrimMs:Object.fromEntries(currentLayout.speakers.filter(s => s.role !== 'off')
+      .map(s => [s.address,s.reportedTrimMs]))});
+};
+const scheduled = new Map();
+try {trimMs = Number(localStorage.getItem('mac-room-audio-demo-trim-ms')) || 0;} catch {}
+trimMs = Math.max(-trimLimit, Math.min(trimLimit, trimMs));
+function showTrim() {
+  const locked = Number.isFinite(lockedTrimMs), displayMs = locked ? lockedTrimMs : trimMs;
+  el('trim').value = (displayMs > 0 ? '+' : '') + displayMs + ' ms';
+  el('earlier').disabled = locked || trimMs <= -trimLimit;
+  el('later').disabled = locked || trimMs >= trimLimit;
+  el('timing-hint').textContent = locked ? 'The host has locked this speaker’s timing.' :
+    'If this speaker sounds late, tap −. Each tap shifts playback by 2 ms.';
+}
+function trim(by) {
+  if (Number.isFinite(lockedTrimMs)) return;
+  trimMs = Math.max(-trimLimit, Math.min(trimLimit, trimMs + by));
+  try {localStorage.setItem('mac-room-audio-demo-trim-ms', String(trimMs));} catch {}
+  showTrim(); reportSpeaker();
+}
+el('earlier').onclick = () => trim(-2);
+el('later').onclick = () => trim(2);
+showTrim();
+function showStatus(message, kind = '', detail = '') {
+  el('state').textContent = message;
+  el('dot').className = 'dot ' + kind;
+  el('note').textContent = detail || 'Keep this page open while listening.';
+}
+function stopAudio() {
+  for (const node of scheduled.keys()) {try {node.stop();} catch {}}
+  scheduled.clear();
+  nextStart = nextStamp = referenceRate = null;
+}
+function resetClock() {
+  offsets = []; clockOffset = null; lastPacket = null; latePackets = 0; waiting = false;
+  clockPackets = 0; lastRttMs = null; lastReport = -Infinity; serverNotice = '';
+}
+function ping() {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    lastPingAt = performance.now();
+    socket.send(JSON.stringify({ping:lastPingAt}));
+  }
+}
+function clockSample(msg) {
+  const now = performance.now(), rtt = now - msg.ping;
+  if (!Number.isFinite(rtt) || rtt < 0 || !Number.isFinite(msg.server)) return;
+  clockPackets++; lastRttMs = rtt;
+  if (rtt > 300) return;
+  const first = clockOffset === null;
+  const sample = msg.server - (now + msg.ping) / 2000;
+  offsets = offsets.filter(s => now - s.time < 24000);
+  offsets.push({time:now, rtt, sample});
+  const ranked = offsets.slice().sort((a,b) => a.rtt - b.rtt);
+  const best = ranked.filter(s => s.rtt < ranked[0].rtt + 3).slice(0,5);
+  const estimates = best.map(s => s.sample).sort((a,b) => a-b);
+  const estimate = estimates[Math.floor(estimates.length/2)];
+  // Discard stale scheduling after sleep or a discontinuity.
+  if (clockOffset === null || Math.abs(clockOffset - estimate) > .05) {
+    stopAudio(); clockOffset = estimate;
+  } else {
+    clockOffset += (estimate - clockOffset) * .32;
+  }
+  if (first) reportSpeaker();
+}
+function outputTime(performanceSeconds) {
+  const nowMs = performance.now();
+  if (ctx.getOutputTimestamp) {
+    const t = ctx.getOutputTimestamp();
+    if (t && t.contextTime > 0 && t.performanceTime > 0 && Math.abs(nowMs - t.performanceTime) < 500) {
+      // After an output interruption, extrapolating an old device sample can
+      // put the speaker ahead of audio the graph has even rendered.
+      const audibleNow = t.contextTime + (nowMs - t.performanceTime)/1000;
+      if (audibleNow <= ctx.currentTime + .005) {
+        return t.contextTime + (performanceSeconds - t.performanceTime/1000);
+      }
+    }
+  }
+  // currentTime describes the render timeline, ahead of the acoustic output.
+  const latency = (Number(ctx.baseLatency) || 0) + (Number(ctx.outputLatency) || 0);
+  return ctx.currentTime + performanceSeconds - nowMs / 1000 - latency;
+}
+function speakerState() {
+  if (ctx.state !== 'running') return 'suspended';
+  if (calibrating) return 'calibrating';
+  if (lastPacket === null || performance.now()-lastPacket>900) return 'waiting';
+  return waiting ? 'late' : 'playing';
+}
+function reportSpeaker() {
+  if (!ctx || clockOffset===null || !socket || socket.readyState!==WebSocket.OPEN) return;
+  const now=performance.now(), outputMs=Math.max(0,Math.min(2000,(ctx.currentTime-outputTime(now/1000))*1000));
+  if (!Number.isFinite(outputMs)) return;
+  lastReport=now;
+  socket.send(JSON.stringify({speaker:{outputMs:Math.round(outputMs),trimMs,late:latePackets,
+    state:speakerState(),clockPackets,rttMs:lastRttMs===null ? null : Math.round(lastRttMs)}}));
+}
+// All microphone processing stays in this page. Only the measured timing is reported.
+const sweepSeconds = .038, sweepStart = 1600, sweepEnd = 4500;
+function chirp(t, quadrature = false) {
+  const phase = 2*Math.PI*(sweepStart*t + .5*(sweepEnd-sweepStart)*t*t/sweepSeconds);
+  const envelope = Math.sin(Math.PI*t/sweepSeconds)**2;
+  return envelope * (quadrature ? Math.cos(phase) : Math.sin(phase));
+}
+function chirpBuffer(rate) {
+  const count = Math.floor(rate*sweepSeconds);
+  const b = ctx.createBuffer(1,count,rate), samples = b.getChannelData(0);
+  for (let i=0; i<count; i++) samples[i] = .30 * chirp(i/rate);
+  return b;
+}
+function playProbe(perfAt) {
+  const at = outputTime(perfAt + trimMs/1000);
+  if (at < ctx.currentTime+.003 || at > ctx.currentTime+5) return;
+  const node = ctx.createBufferSource();
+  node.buffer = chirpBuffer(ctx.sampleRate); node.connect(ctx.destination);
+  scheduled.set(node, at + node.buffer.duration);
+  node.onended = () => {scheduled.delete(node); node.disconnect();};
+  node.start(at);
+}
+// Average adjacent input samples, then search normalized quadrature correlations.
+// Reject low-energy windows, weak matches and competing, similarly strong arrivals.
+function findChirp(raw, rate) {
+  const stride = Math.max(1,Math.floor(rate/12000));
+  const hz = rate/stride, n = Math.floor(raw.length/stride);
+  const x = new Float32Array(n), energies = new Float64Array(n+1);
+  for (let i=0; i<n; i++) {
+    let sum = 0;
+    for (let k=0; k<stride; k++) sum += raw[i*stride+k];
+    x[i] = sum/stride; energies[i+1] = energies[i]+x[i]*x[i];
+  }
+  const count = Math.floor(sweepSeconds*hz), len = n-count+1;
+  if (len < 1) return null;
+  const sine = new Float32Array(count), cosine = new Float32Array(count);
+  let templateEnergy = 0;
+  for (let i=0; i<count; i++) {
+    const t=(i+(stride-1)/(2*stride))/hz;
+    sine[i]=chirp(t); cosine[i]=chirp(t,true); templateEnergy += sine[i]**2;
+  }
+  // A quiet echo can have the same normalized correlation as the direct tone.
+  // Use coherence to identify the chirp and matched energy to rank its arrivals.
+  const power = new Float64Array(len);
+  const coherence = new Float32Array(len);
+  let strongest = 0;
+  for (let j=0; j<len; j++) {
+    const energy=energies[j+count]-energies[j];
+    if (energy < count*1e-8) continue;
+    let a=0,b=0;
+    for (let k=0; k<count; k++) {a+=x[j+k]*sine[k]; b+=x[j+k]*cosine[k];}
+    power[j] = (a*a+b*b)/templateEnergy;
+    coherence[j] = power[j]/energy;
+    if (coherence[j] >= .075) strongest = Math.max(strongest,power[j]);
+  }
+  if (!strongest) return null;
+  const floor = power.slice().sort()[Math.floor(len/2)];
+  // Keep returns within 12 dB of the strongest, also requiring a peak well
+  // above the background. Pick a local maximum within each arrival cluster.
+  const minimum = Math.max(floor*16, strongest*.063);
+  const radius = Math.ceil(.002*hz);
+  const arrivals = [];
+  for (let j=0; j<len; j++) {
+    if (power[j] < minimum || coherence[j] < .075) continue;
+    if (j && power[j-1] > power[j] || j+1 < len && power[j+1] > power[j]) continue;
+    const previous = arrivals.at(-1);
+    if (previous !== undefined && j-previous <= radius) {
+      if (power[j] > power[previous]) arrivals[arrivals.length-1] = j;
+    } else arrivals.push(j);
+  }
+  if (!arrivals.length) return null;
+  const first = arrivals[0];
+  // Two loud, widely separated copies could belong to different sound events.
+  if (arrivals.some(t => t-first > .085*hz && power[t] > strongest*.65)) return null;
+  return first/hz;
+}
+function readMicrophone(event) {
+  if (!mic || !ctx) return;
+  const input = event.inputBuffer.getChannelData(0), rate=event.inputBuffer.sampleRate;
+  let blockAt = event.playbackTime;
+  if (!(blockAt > 0)) {
+    blockAt = mic.nextBlock;
+    if (blockAt === null || Math.abs(ctx.currentTime-blockAt)>.10) blockAt = ctx.currentTime;
+  }
+  mic.nextBlock = blockAt + input.length/rate;
+  for (const probe of Array.from(mic.pending)) {
+    const offset=Math.round((blockAt-probe.windowStart)*rate);
+    const from=Math.max(0,-offset), to=Math.min(input.length,probe.raw.length-offset);
+    if (to>from) probe.raw.set(input.subarray(from,to),offset+from);
+    if (offset+input.length < probe.raw.length) continue;
+    mic.pending.delete(probe);
+    const arrival=findChirp(probe.raw,rate);
+    if (arrival === null || !calibrating || !socket || socket.readyState !== WebSocket.OPEN) continue;
+    const errorMs=(probe.windowStart+arrival-probe.atAudio)*1000;
+    socket.send(JSON.stringify({measurement:{id:probe.id,run:probe.run,errorMs}}));
+  }
+}
+function finishCalibration(message) {
+  const active = calibrating || mic || openingMic;
+  micTicket++; clearTimeout(calibrationTimer); calibrating=false; calibrationRun=null; openingMic=false;
+  if (mic) {
+    const old=mic; mic=null;
+    old.processor.onaudioprocess=null;
+    old.source.disconnect(); old.processor.disconnect(); old.silent.disconnect();
+    for (const track of old.stream.getTracks()) {track.onended=null; track.stop();}
+    old.pending.clear();
+  }
+  if (active) stopAudio();
+  if (message || active) el('calnote').textContent = message;
+  el('align').textContent='Align speakers'; showLayoutActions();
+  if (wanted) refresh();
+}
+function cancelCalibration(message) {
+  if (localHostPage && socket && socket.readyState === WebSocket.OPEN && (calibrating || mic)) {
+    socket.send(JSON.stringify({cancelCalibration:true}));
+  }
+  finishCalibration(message);
+}
+function watchdog() {
+  clearTimeout(calibrationTimer);
+  calibrationTimer=setTimeout(() => cancelCalibration('Alignment timed out. You can try again.'),20000);
+}
+function beginCalibration() {
+  if (calibrating) return;
+  calibrating=true; calibrationRun=null; stopAudio(); watchdog(); showLayoutActions();
+  el('calnote').textContent = mic ? 'The host microphone is listening for each speaker’s tone.' : 'This speaker will play short test tones.';
+  refresh();
+}
+function receiveProbe(probe) {
+  if (!calibrating || !ctx || ctx.state!=='running' || clockOffset===null ||
+      !Number.isFinite(probe.at) || typeof probe.run!=='string') return;
+  if (calibrationRun===null) calibrationRun=probe.run;
+  if (probe.run!==calibrationRun) return;
+  watchdog();
+  const perfAt=probe.at-clockOffset;
+  if (probe.id===speakerId) playProbe(perfAt);
+  if (mic) {
+    const atAudio=outputTime(perfAt), windowStart=atAudio-.25;
+    mic.pending.add({id:probe.id,run:probe.run,atAudio,windowStart,
+      raw:new Float32Array(Math.ceil((.25+.45+sweepSeconds)*ctx.sampleRate))});
+  }
+}
+el('align').onclick=async () => {
+  if (!localHostPage || !ctx || !socket || socket.readyState!==WebSocket.OPEN) return;
+  if (openingMic || mic || calibrating) {cancelCalibration('Alignment cancelled.'); return;}
+  const ticket=++micTicket; let stream;
+  openingMic=true; watchdog(); refresh();
+  el('calnote').textContent='Allow microphone access and leave the host Mac where you listen.';
+  try {
+    stream=await navigator.mediaDevices.getUserMedia({video:false,
+      audio:{channelCount:1,echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    if (ticket!==micTicket) {stream.getTracks().forEach(t=>t.stop()); return;}
+    const source=ctx.createMediaStreamSource(stream), processor=ctx.createScriptProcessor(1024,1,1);
+    const silent=ctx.createGain(); silent.gain.value=0;
+    mic={stream,source,processor,silent,pending:new Set(),nextBlock:null};
+    openingMic=false;
+    processor.onaudioprocess=readMicrophone;
+    source.connect(processor); processor.connect(silent); silent.connect(ctx.destination);
+    for (const track of stream.getTracks()) track.onended=()=>cancelCalibration('Microphone disconnected.');
+    watchdog(); socket.send(JSON.stringify({calibrate:true}));
+  } catch {
+    if (stream) stream.getTracks().forEach(t=>t.stop());
+    if (ticket===micTicket) cancelCalibration('Couldn’t open the microphone. Allow access in this browser or use the timing buttons.');
+  }
+};
+function packet(data) {
+  if (calibrating || !ctx || ctx.state !== 'running' || clockOffset === null || data.byteLength < 16) return;
+  const view = new DataView(data);
+  const stamp = view.getFloat64(0,true), rate = view.getUint32(8,true), count = view.getUint32(12,true);
+  if (!Number.isFinite(stamp) || rate < 8000 || rate > 192000 || !count || 16 + count*4 !== data.byteLength) return;
+  const now = performance.now();
+  lastPacket = now;
+  const desired = outputTime(stamp - clockOffset + trimMs / 1000);
+  const duration = count/rate;
+  if (desired < ctx.currentTime + .001 || desired > ctx.currentTime + 5) {
+    latePackets++; waiting = true; nextStart = nextStamp = null; return;
+  }
+  let start = desired, scale = 1;
+  // Keep consecutive chunk boundaries joined. Correct small scheduling errors
+  // gradually through the source playback rate to absorb hardware clock drift.
+  if (nextStart !== null && referenceRate === rate && Math.abs(nextStamp-stamp) < .0015 &&
+      Math.abs(nextStart - desired) < .025 && nextStart >= ctx.currentTime + .001) {
+    start = nextStart;
+    const correction = Math.max(-.005, Math.min(.005,(desired-start)/.35));
+    scale = 1/(1+correction);
+  } else if (nextStart === null || start < nextStart) {
+    // A newly mapped packet can land inside the old timeline after a trim or
+    // output change. End the old audio at the boundary to avoid two tracks.
+    for (const [node,end] of scheduled) {
+      if (end > start) {
+        node.stop(start);
+        scheduled.set(node,start);
+      }
+    }
+  }
+  const buffer = ctx.createBuffer(2,count,rate);
+  const left = buffer.getChannelData(0), right = buffer.getChannelData(1);
+  for (let i=0, p=16; i<count; i++, p+=4) {
+    left[i] = view.getInt16(p,true)/32768;
+    right[i] = view.getInt16(p+2,true)/32768;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer; source.playbackRate.value = scale; source.connect(ctx.destination);
+  scheduled.set(source,start + duration/scale);
+  source.onended = () => {scheduled.delete(source); source.disconnect();};
+  source.start(start);
+  nextStart = start+duration/scale; nextStamp = stamp+duration; referenceRate = rate;
+  waiting = false;
+}
+function refresh() {
+  if (!wanted || !ctx) return;
+  el('resume').hidden = ctx.state === 'running' || ctx.state === 'closed';
+  el('align').hidden = Number.isFinite(lockedTrimMs) || !localHostPage || speakerId === null || clockOffset === null;
+  el('align').textContent = (openingMic || calibrating || mic) ? 'Cancel alignment' : 'Align speakers';
+  if (performance.now()-lastReport >= 3000) reportSpeaker();
+  if (calibrating) {showStatus('Aligning speakers…','wait','Keep the host Mac at your listening position until the tones finish.'); return;}
+  if (!el('resume').hidden) {showStatus('Audio paused', 'wait', 'Tap Resume sound to rejoin playback.'); return;}
+  if (!socket || socket.readyState !== WebSocket.OPEN) return;
+  if (clockOffset === null) {
+    showStatus('Syncing clocks…','wait',clockPackets ? clockPackets+' replies · last round trip '+lastRttMs.toFixed(1)+' ms' : 'Waiting for the first clock reply from the host.');
+    return;
+  }
+  let details = '';
+  if (offsets.length) {
+    const times = offsets.map(s => s.rtt).sort((a,b) => a-b);
+    details = clockPackets+' clock replies · last round trip '+lastRttMs.toFixed(1)+' ms';
+    if (times.length > 1) details += ' · jitter ' + (times[Math.floor((times.length-1)*.9)]-times[0]).toFixed(1) + ' ms';
+    if (latePackets) details += ' · ' + latePackets + ' late';
+  }
+  if (lastPacket === null || performance.now()-lastPacket > 900) {
+    showStatus('Connected · waiting for audio','wait',[serverNotice,details].filter(Boolean).join(' '));
+  } else if (waiting) showStatus('Audio arriving late','wait',details);
+  else showStatus(serverNotice || 'Playing room audio','live',details);
+}
+function connect() {
+  if (!wanted) return;
+  resetClock(); speakerId = null; el('align').hidden = true;
+  showStatus('Connecting to the room…','wait');
+  const url = new URL(location.href);
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+  url.pathname = url.pathname.replace(/\/?$/, '/') + 'ws';
+  url.hash = '';
+  const ws = new WebSocket(url);
+  ws.binaryType = 'arraybuffer'; socket = ws;
+  ws.onopen = () => {
+    if (socket !== ws) return;
+    ping();
+    [70,155,280,425,650,1000].forEach(ms => setTimeout(() => {if (socket === ws) ping();}, ms));
+    pingTimer = setInterval(ping,1500);
+    refresh();
+  };
+  ws.onmessage = event => {
+    if (socket !== ws) return;
+    if (typeof event.data === 'string') {
+      try {
+        const m = JSON.parse(event.data);
+        if ('lockedTrimMs' in m) {lockedTrimMs = m.lockedTrimMs; showTrim();}
+        if (m.layout) receiveLayout(m.layout);
+        if (m.layoutError && localHostPage) {
+          layoutPending = false; showLayoutActions();
+          el('layout-result').textContent = String(m.layoutError);
+        }
+        if (typeof m.ping === 'number') clockSample(m);
+        if (typeof m.status === 'string') serverNotice = m.status;
+        if (typeof m.error === 'string') serverNotice = m.error;
+        if (m.id !== undefined) speakerId = m.id;
+        if (m.calibrating === true) beginCalibration();
+        if (m.probe) receiveProbe(m.probe);
+        if (Number.isFinite(m.adjustMs) && calibrating) trim(Math.round(m.adjustMs));
+        if (typeof m.calibrated === 'string') finishCalibration(m.calibrated);
+      } catch {}
+    } else {
+      packet(event.data);
+      if (performance.now()-lastPingAt > 2000) ping();
+    }
+  };
+  ws.onclose = () => {
+    if (socket !== ws) return;
+    socket = null; clearLayoutEditor();
+    finishCalibration(calibrating || mic ? 'Alignment ended when the host disconnected.' : '');
+    speakerId = null; el('align').hidden = true;
+    clearInterval(pingTimer); stopAudio(); resetClock();
+    if (wanted) {
+      showStatus('Reconnecting…','wait','Check that this Mac and the host are on the same Wi-Fi.');
+      reconnectTimer = setTimeout(connect,1200);
+    }
+  };
+  ws.onerror = () => ws.close();
+}
+function leave() {
+  wanted = false; clearLayoutEditor();
+  finishCalibration(''); speakerId = null; el('align').hidden = true;
+  clearTimeout(reconnectTimer); clearInterval(pingTimer);
+  const ws = socket; socket = null;
+  if (ws) ws.close();
+  stopAudio(); resetClock();
+  if (ctx) {ctx.onstatechange = null; ctx.close().catch(() => {}); ctx = null;}
+  el('join').textContent = 'Join speakers'; el('join').classList.remove('joined');
+  el('resume').hidden = true;
+  showStatus('Ready to join');
+}
+el('join').onclick = async () => {
+  if (wanted) {leave(); return;}
+  try {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    const audio = new Audio({latencyHint:'interactive'});
+    ctx = audio; wanted = true;
+    el('join').textContent = 'Leave room'; el('join').classList.add('joined');
+    audio.onstatechange = () => {
+      if (ctx !== audio) return;
+      // Context time freezes during suspension. Buffered nodes would otherwise
+      // replay the old room timeline when the OS automatically resumes output.
+      if (audio.state !== 'running') {stopAudio(); lastPacket = null;}
+      else ping();
+      refresh();
+    };
+    await audio.resume();
+    if (ctx === audio && wanted) connect();
+  } catch {
+    leave(); showStatus('Couldn’t start audio','wait','Try again in Safari or Chrome with your Mac’s speakers selected.');
+  }
+};
+el('resume').onclick = () => {if (ctx) ctx.resume().then(() => {stopAudio(); ping(); refresh();}).catch(refresh);};
+document.addEventListener('visibilitychange', () => {if (!document.hidden && wanted) {ping(); refresh();}});
+window.addEventListener('pagehide',leave);
+setInterval(refresh,300);
+</script>
+</body>
+</html>
